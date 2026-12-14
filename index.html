@@ -2079,5 +2079,40 @@
   }
 })();
 </script>
+
+<script>
+(function(){
+  var PASS = '012345', unlocked = false;
+  function ask(){
+    if (unlocked) return true;
+    var v = window.prompt('请输入密码');
+    if (v === PASS) { unlocked = true; return true; }
+    if (v !== null) alert('密码不对');
+    return false;
+  }
+  function isUpload(el){
+    if (!el) return false;
+    if (el.tagName === 'INPUT' && el.type === 'file') return true;
+    var t = (el.textContent || '').trim();
+    return t.indexOf('上传') !== -1 && t.length <= 8;
+  }
+  function isDelete(el){
+    if (!el) return false;
+    var t = (el.textContent || '').trim();
+    if (t === '×' || t === '✕' || t === '✖' || t === '删除') return true;
+    var c = (el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className) || '';
+    var label = (el.getAttribute && (el.getAttribute('aria-label') || el.getAttribute('title'))) || '';
+    return /delete|remove|close/i.test(c + ' ' + label) && !/手势|声音|散开|聚合/.test(t);
+  }
+  document.addEventListener('click', function(e){
+    var el = e.target, hit = null, depth = 0;
+    while (el && depth < 5) {
+      if (isUpload(el) || isDelete(el)) { hit = el; break; }
+      el = el.parentElement; depth++;
+    }
+    if (hit && !ask()) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); }
+  }, true);
+})();
+</script>
 </body>
 </html>
