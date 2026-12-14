@@ -2114,5 +2114,98 @@
   }, true);
 })();
 </script>
+
+<script>
+(function(){
+  var KEY = 'wyx-tree-photos-v1';
+  function load(){ try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch(e){ return []; } }
+  function save(list){ try { localStorage.setItem(KEY, JSON.stringify(list)); } catch(e){} }
+  function shrink(file, cb){
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function(){
+      var max = 800, w = img.width, h = img.height;
+      if (w > max || h > max) { var r = Math.min(max/w, max/h); w = Math.round(w*r); h = Math.round(h*r); }
+      var c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      cb(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); };
+    img.src = url;
+  }
+  document.addEventListener('change', function(e){
+    var input = e.target;
+    if (!input || input.tagName !== 'INPUT' || input.type !== 'file' || !input.files || !input.files.length) return;
+    if (input.dataset.wyxRestoring) return;
+    var files = Array.prototype.slice.call(input.files).filter(function(f){ return /^image\//.test(f.type); });
+    files.forEach(function(f){
+      shrink(f, function(dataUrl){
+        var list = load(); list.push(dataUrl);
+        while (list.length > 12) list.shift();
+        save(list);
+      });
+    });
+  }, true);
+  function restore(){
+    var list = load();
+    if (!list.length) return;
+    var input = document.querySelector('input[type=file]');
+    if (!input) { setTimeout(restore, 800); return; }
+    try {
+      var dt = new DataTransfer();
+      list.forEach(function(dataUrl, i){
+        var parts = dataUrl.split(','), mime = parts[0].match(/:(.*?);/)[1];
+        var bin = atob(parts[1]), arr = new Uint8Array(bin.length);
+        for (var j = 0; j < bin.length; j++) arr[j] = bin.charCodeAt(j);
+        dt.items.add(new File([arr], 'photo' + i + '.jpg', { type: mime }));
+      });
+      input.dataset.wyxRestoring = '1';
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      setTimeout(function(){ delete input.dataset.wyxRestoring; }, 500);
+    } catch(e){}
+  }
+  if (document.readyState === 'complete') setTimeout(restore, 1200);
+  else window.addEventListener('load', function(){ setTimeout(restore, 1200); });
+})();
+</script>
+
+<script>
+(function(){
+  var KEY = 'wyx-tree-photos-v1';
+  function load(){ try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch(e){ return []; } }
+  function save(list){ try { localStorage.setItem(KEY, JSON.stringify(list)); } catch(e){} }
+  var btn = document.createElement('button');
+  btn.textContent = '管理照片';
+  btn.style.cssText = 'position:fixed;right:12px;bottom:86px;z-index:60;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,220,160,.55);background:rgba(20,24,40,.72);color:#ffe9c4;font-size:13px;backdrop-filter:blur(6px);';
+  document.body.appendChild(btn);
+  btn.addEventListener('click', function(){
+    var v = window.prompt('请输入密码');
+    if (v !== '012345') { if (v !== null) alert('密码不对'); return; }
+    var list = load();
+    var old = document.getElementById('wyx-panel'); if (old) old.remove();
+    var panel = document.createElement('div');
+    panel.id = 'wyx-panel';
+    panel.style.cssText = 'position:fixed;inset:0;z-index:80;background:rgba(8,10,20,.88);overflow:auto;padding:20px 16px 40px;color:#fff;';
+    var html = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;"><span style="font-size:17px;">已挂的照片（' + list.length + ' 张）</span><button id="wyx-close" style="padding:6px 14px;border-radius:999px;border:1px solid #888;background:transparent;color:#fff;">关闭</button></div>';
+    if (!list.length) html += '<p style="color:#ccc;">还没有上传过照片。点页面下方「上传」添加。</p>';
+    list.forEach(function(src, i){
+      html += '<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;background:rgba(255,255,255,.06);padding:10px;border-radius:12px;"><img src="' + src + '" style="width:64px;height:64px;object-fit:cover;border-radius:8px;"><span style="flex:1;">照片 ' + (i+1) + '</span><button data-del="' + i + '" style="padding:8px 16px;border-radius:999px;border:none;background:#c0392b;color:#fff;">取下</button></div>';
+    });
+    if (list.length) html += '<button id="wyx-clear" style="width:100%;padding:12px;border-radius:12px;border:1px solid #c0392b;background:transparent;color:#ff9d94;margin-top:6px;">全部取下</button>';
+    panel.innerHTML = html;
+    document.body.appendChild(panel);
+    panel.querySelector('#wyx-close').addEventListener('click', function(){ panel.remove(); });
+    panel.querySelectorAll('[data-del]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var l = load(); l.splice(parseInt(b.getAttribute('data-del'), 10), 1); save(l);
+        location.reload();
+      });
+    });
+    var clear = panel.querySelector('#wyx-clear');
+    if (clear) clear.addEventListener('click', function(){ save([]); location.reload(); });
+  });
+})();
+</script>
 </body>
 </html>
